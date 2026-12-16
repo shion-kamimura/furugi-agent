@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "jrstack": {
+      "source": {
+        "source": "github",
+        "repo": "shion-kamimura/jrstack"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "jrstack@jrstack": true
+  }
+}
