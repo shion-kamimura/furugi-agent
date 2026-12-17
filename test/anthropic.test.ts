@@ -52,3 +52,11 @@ describe("AnthropicProvider", () => {
     expect(r.stop).toBe("refusal");
   });
 });
+
+describe("createProvider", () => {
+  it("LLM_MODEL が無ければ Sonnet 5.5 を使う", async () => {
+    const { createProvider } = await import("../src/llm/factory.js");
+    expect(createProvider({ ANTHROPIC_API_KEY: "dummy" }).name).toBe("anthropic:claude-sonnet-5-5");
+    expect(createProvider({ ANTHROPIC_API_KEY: "dummy", LLM_MODEL: "claude-opus-5-5" }).name).toBe("anthropic:claude-opus-5-5");
+  });
+});
