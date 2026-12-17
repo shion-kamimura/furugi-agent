@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Furugi Agent</title>
+<style>
+  :root { --bg:#f7f6f3; --panel:#fff; --line:#e3e0d8; --ink:#222; --sub:#6b675f; --accent:#2f5d50; --warn:#a1442b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.6 system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; color:var(--ink); background:var(--bg); }
+  header { display:flex; gap:12px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel); }
+  header h1 { font-size:16px; margin:0; }
+  header .meta { color:var(--sub); font-size:12px; margin-left:auto; }
+  main { display:grid; grid-template-columns: minmax(320px, 1fr) minmax(360px, 1fr); gap:16px; padding:16px; height:calc(100vh - 52px); }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; display:flex; flex-direction:column; min-height:0; }
+  section h2 { font-size:13px; margin:0; padding:10px 14px; border-bottom:1px solid var(--line); color:var(--sub); font-weight:600; }
+  #log { flex:1; overflow:auto; padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .msg { max-width:85%; padding:8px 12px; border-radius:8px; white-space:pre-wrap; }
+  .msg.user { align-self:flex-end; background:#e7efe9; }
+  .msg.assistant { align-self:flex-start; background:#f1efe9; }
+  .msg.system { align-self:center; color:var(--sub); font-size:12px; background:none; }
+  .msg img { max-width:120px; border-radius:4px; display:block; margin-bottom:4px; }
+  form#composer { border-top:1px solid var(--line); padding:10px; display:flex; flex-direction:column; gap:8px; }
+  textarea, input[type=text] { width:100%; font:inherit; padding:8px; border:1px solid var(--line); border-radius:6px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  button { font:inherit; padding:6px 12px; border-radius:6px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
+  button.ghost { background:#fff; color:var(--accent); }
+  button:disabled { opacity:.45; cursor:default; }
+  #case { overflow:auto; flex:1; padding:14px; display:flex; flex-direction:column; gap:14px; }
+  .block h3 { font-size:12px; color:var(--sub); margin:0 0 6px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  td, th { border-bottom:1px solid var(--line); padding:4px 6px; text-align:left; vertical-align:top; }
+  .conf { font-size:11px; padding:1px 6px; border-radius:10px; }
+  .conf.high { background:#dcefe3; } .conf.medium { background:#f3ecd2; } .conf.low { background:#f6dcd4; }
+  .verify li { color:var(--warn); }
+  .status { font-weight:600; }
+  .thumbs { display:flex; gap:6px; flex-wrap:wrap; } .thumbs img { width:72px; height:72px; object-fit:cover; border-radius:4px; border:1px solid var(--line); }
+  #draftBody { min-height:220px; }
+  .muted { color:var(--sub); font-size:12px; }
+  .error { color:var(--warn); }
+  #pending { font-size:12px; color:var(--sub); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Furugi Agent</h1>
+  <button id="newChat">新しい案件</button>
+  <button id="closeChat" class="ghost" disabled>保存して閉じる</button>
+  <span class="meta" id="meta"></span>
+</header>
+<main>
+  <section>
+    <h2>チャット</h2>
+    <div id="log"><div class="msg system">「新しい案件」で始めます。写真と、分かっていること（ブランド、採寸、気づいた状態など）を送ってください。</div></div>
+    <form id="composer">
+      <textarea id="text" rows="3" placeholder="例: 古着屋で仕入れたスウェット。タグは擦れて読めない。着丈68 身幅56" disabled></textarea>
+      <div class="row">
+        <input type="file" id="files" accept="image/jpeg,image/png,image/webp,image/gif" multiple disabled>
+        <span id="pending"></span>
+        <button id="send" type="submit" style="margin-left:auto" disabled>送る</button>
+      </div>
+    </form>
+  </section>
+  <section>
+    <h2>案件 <span id="caseId" class="muted"></span></h2>
+    <div id="case"><p class="muted">案件はまだありません。</p></div>
+    <div id="history" style="padding:0 14px 14px"></div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const FIELD_LABELS = { category:"カテゴリ", brand:"ブランド", line:"ライン", era:"年代", material:"素材", color:"色", size:"サイズ表記", condition:"状態" };
+const STATUS_LABELS = { intake:"取り込み中", drafted:"下書きあり（未確定）", approved:"下書き確定済み" };
+let current = null; // 案件
+let busy = false;
+
+async function api(method, url, body) {
+  const res = await fetch(url, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || res.statusText);
+  return json;
+}
+
+function addMsg(role, text, images = []) {
+  const div = document.createElement("div");
+  div.className = `msg ${role}`;
+  for (const src of images) { const img = document.createElement("img"); img.src = src; div.append(img); }
+  div.append(document.createTextNode(text));
+  $("log").append(div);
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+function setOpen(open) {
+  for (const id of ["text", "files", "send", "closeChat"]) $(id).disabled = !open || busy;
+}
+
+/** モデルに送る前に長辺 1600px の JPEG に縮める（1枚 5MB の上限に収める） */
+function shrink(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+      URL.revokeObjectURL(img.src);
+      resolve({ dataUrl, mediaType: "image/jpeg", base64: dataUrl.split(",")[1] });
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])); }
+
+function renderCase(c, open) {
+  current = c;
+  $("caseId").textContent = c.id;
+  const draft = c.drafts.at(-1);
+  const publishApproved = draft && c.approvals.some((a) => a.action === "publish" && a.draftVersion === draft.version);
+  const judgments = Object.entries(c.judgments);
+  $("case").innerHTML = `
+    <div class="block"><span class="status">${STATUS_LABELS[c.status]}</span> <span class="muted">更新 ${new Date(c.updatedAt).toLocaleString()}</span></div>
+    ${c.photos.length ? `<div class="block"><h3>写真</h3><div class="thumbs">${c.photos.map((p) => `<img src="/api/cases/${c.id}/photos/${p.id}">`).join("")}</div></div>` : ""}
+    <div class="block"><h3>判断（候補と確信度）</h3>${judgments.length ? `<table>${judgments.map(([k, j]) => `<tr><th>${FIELD_LABELS[k] ?? k}</th><td>${esc(j.value)} <span class="conf ${j.confidence}">${j.confidence}</span><div class="muted">${esc(j.basis)}</div></td></tr>`).join("")}</table>` : `<p class="muted">まだありません</p>`}</div>
+    ${c.measurements.length ? `<div class="block"><h3>採寸</h3>${c.measurements.map((m) => `${esc(m.name)} ${m.cm}cm`).join(" / ")}</div>` : ""}
+    ${c.toVerify.length ? `<div class="block verify"><h3>人が確かめること</h3><ul>${c.toVerify.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}
+    ${c.marketNotes.length ? `<div class="block"><h3>相場メモ</h3><ul>${c.marketNotes.map((n) => `<li>${esc(n.source)}${n.priceJpy != null ? ` ¥${n.priceJpy.toLocaleString()}` : ""} — ${esc(n.note)}</li>`).join("")}</ul></div>` : ""}
+    <div class="block"><h3>出品文の下書き（BASE）${draft ? ` v${draft.version}・${draft.author === "human" ? "人が修正" : "エージェント"}` : ""}</h3>
+      ${draft ? `
+        <input type="text" id="draftTitle" value="${esc(draft.title)}" ${open ? "" : "disabled"}>
+        <textarea id="draftBody" ${open ? "" : "disabled"}>${esc(draft.body)}</textarea>
+        <div class="row" style="margin-top:6px">
+          <button class="ghost" id="saveDraft" ${open ? "" : "disabled"}>修正を保存</button>
+          <button id="approveDraft" ${open && c.status !== "approved" ? "" : "disabled"}>この版で確定</button>
+          <button class="ghost" id="approvePublish" ${open && c.status === "approved" && !publishApproved ? "" : "disabled"}>書き出しを承認</button>
+          <button class="ghost" id="publish" ${open && publishApproved ? "" : "disabled"}>書き出す</button>
+        </div>
+        <p class="muted">確定は最新の版に対して行います。確定後に直すと確定は外れます。段階1の「書き出し」は BASE 項目の JSON ファイルを作るだけで、モールには登録しません。</p>
+      ` : `<p class="muted">まだありません</p>`}
+    </div>
+    ${c.humanEdits.length ? `<div class="block"><h3>人が直した差分</h3>${c.humanEdits.map((e) => `<div class="muted">v${e.fromVersion}→v${e.toVersion}${e.titleBefore !== e.titleAfter ? ` タイトル: ${esc(e.titleBefore)} → ${esc(e.titleAfter)}` : ""}${e.removedLines.map((l) => `<div>− ${esc(l)}</div>`).join("")}${e.addedLines.map((l) => `<div>＋ ${esc(l)}</div>`).join("")}</div>`).join("")}</div>` : ""}
+    ${c.executions.length ? `<div class="block"><h3>実行結果</h3>${c.executions.map((x) => `<div class="${x.ok ? "" : "error"}">${x.action} via ${esc(x.adapter)}: ${esc(x.detail)}</div>`).join("")}</div>` : ""}`;
+  if (!draft || !open) return;
+  $("saveDraft").onclick = () => act(() => api("PUT", `/api/sessions/${c.id}/draft`, { title: $("draftTitle").value, body: $("draftBody").value }), "修正を保存しました（次の発話でエージェントに伝えます）");
+  $("approveDraft").onclick = () => act(async () => {
+    if ($("draftTitle").value !== draft.title || $("draftBody").value !== draft.body) await api("PUT", `/api/sessions/${c.id}/draft`, { title: $("draftTitle").value, body: $("draftBody").value });
+    return api("POST", `/api/sessions/${c.id}/approvals`, { action: "approve_draft" });
+  }, "下書きを確定しました。案件を保存しました。");
+  $("approvePublish").onclick = () => act(() => api("POST", `/api/sessions/${c.id}/approvals`, { action: "publish" }), "書き出しを承認しました");
+  $("publish").onclick = () => act(() => api("POST", `/api/sessions/${c.id}/publish`), "書き出しました");
+}
+
+async function act(fn, note) {
+  try { const r = await fn(); renderCase(r.case, true); addMsg("system", note); await loadHistory(); }
+  catch (e) { addMsg("system", `エラー: ${e.message}`); }
+}
+
+async function loadHistory() {
+  const { cases } = await api("GET", "/api/cases");
+  const el = $("history");
+  el.innerHTML = cases.length ? `<div class="block"><h3>保存済みの案件</h3>${cases.map((x) => `<div><a href="#" data-id="${x.id}">${esc(x.title ?? "(下書きなし)")}</a> <span class="muted">${STATUS_LABELS[x.status]}</span></div>`).join("")}</div>` : "";
+  el.querySelectorAll("a").forEach((a) => a.onclick = async (ev) => {
+    ev.preventDefault();
+    const r = await api("GET", `/api/cases/${a.dataset.id}`);
+    renderCase(r.case, r.open);
+    $("log").innerHTML = "";
+    for (const m of r.case.conversation) addMsg(m.role, m.text, m.photoIds.map((id) => `/api/cases/${r.case.id}/photos/${id}`));
+    addMsg("system", r.open ? "開いているチャットです" : "保存済みの案件です（閲覧のみ。再開は段階1の範囲外）");
+    setOpen(r.open);
+    await loadHistory();
+  });
+}
+
+$("newChat").onclick = async () => {
+  const r = await api("POST", "/api/sessions");
+  $("log").innerHTML = "";
+  addMsg("system", `案件 ${r.case.id} を始めました`);
+  renderCase(r.case, true);
+  setOpen(true);
+  $("text").focus();
+};
+
+$("closeChat").onclick = async () => {
+  if (!current) return;
+  const r = await api("POST", `/api/sessions/${current.id}/close`);
+  renderCase(r.case, false);
+  setOpen(false);
+  addMsg("system", "会話を含めて案件を保存しました");
+  await loadHistory();
+};
+
+$("files").onchange = () => { const n = $("files").files.length; $("pending").textContent = n ? `写真 ${n} 枚` : ""; };
+
+$("composer").onsubmit = async (ev) => {
+  ev.preventDefault();
+  if (!current || busy) return;
+  const text = $("text").value;
+  const files = [...$("files").files];
+  if (!text.trim() && files.length === 0) return;
+  busy = true; setOpen(true);
+  try {
+    const photos = await Promise.all(files.map(shrink));
+    addMsg("user", text, photos.map((p) => p.dataUrl));
+    $("text").value = ""; $("files").value = ""; $("pending").textContent = "考えています…";
+    const r = await api("POST", `/api/sessions/${current.id}/messages`, { text, photos: photos.map(({ mediaType, base64 }) => ({ mediaType, base64 })) });
+    addMsg("assistant", r.reply.text);
+    renderCase(r.case, true);
+  } catch (e) {
+    addMsg("system", `エラー: ${e.message}`);
+  } finally {
+    busy = false; $("pending").textContent = ""; setOpen(true);
+  }
+};
+
+api("GET", "/api/config").then((c) => $("meta").textContent = `LLM: ${c.llm} ／ 書き出し: ${c.mall}`);
+loadHistory();
+</script>
+</body>
+</html>
