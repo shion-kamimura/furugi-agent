@@ -36,6 +36,7 @@ CI（`.github/workflows/`）は検査ごとに独立したジョブで走る。�
 | テストは API キー無しで通る | mock と偽クライアント | CI の `vitest` |
 | 承認なしでは書き出せないことを、起動したサーバーでも確かめる | `scripts/smoke.ts` | CI の `smoke` |
 | 秘密情報をコミットしない | gitleaks | CI の `gitleaks` |
+| main のルールセットの必須チェックは CI のジョブと一致する | `.github/rulesets/main.json` | `test/repo-settings.test.ts` |
 
 次は判断を伴うため、仕組みでは守り切れない。変更や追加のたびに確かめる。
 
