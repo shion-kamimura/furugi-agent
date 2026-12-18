@@ -9,16 +9,7 @@ export const CONFIDENCES = ["high", "medium", "low"] as const;
 export type Confidence = (typeof CONFIDENCES)[number];
 
 /** 古着として見る材料のうち、写真と会話から判断する項目 */
-export const JUDGMENT_FIELDS = [
-  "category",
-  "brand",
-  "line",
-  "era",
-  "material",
-  "color",
-  "size",
-  "condition",
-] as const;
+export const JUDGMENT_FIELDS = ["category", "brand", "line", "era", "material", "color", "size", "condition"] as const;
 export type JudgmentField = (typeof JUDGMENT_FIELDS)[number];
 
 export interface Judgment {

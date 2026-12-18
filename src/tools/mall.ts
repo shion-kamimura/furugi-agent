@@ -1,6 +1,6 @@
+import type { GatedResult } from "../approval/gate.js";
 import type { Case, Draft } from "../domain/case.js";
 import type { CaseStore } from "../store/caseStore.js";
-import type { GatedResult } from "../approval/gate.js";
 
 /**
  * モールへの書き出しの境界。段階1は承認済み下書きをファイルに書き出すだけ。
@@ -29,10 +29,7 @@ export class FileExportAdapter implements MallAdapter {
       stock: 1,
       photos: c.photos.map((p) => p.path),
     };
-    const location = await this.store.writeExport(
-      `${c.id}-v${draft.version}.base.json`,
-      JSON.stringify(item, null, 2),
-    );
+    const location = await this.store.writeExport(`${c.id}-v${draft.version}.base.json`, JSON.stringify(item, null, 2));
     return { ok: true, detail: location };
   }
 }

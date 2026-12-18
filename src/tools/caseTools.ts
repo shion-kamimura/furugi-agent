@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CONFIDENCES, JUDGMENT_FIELDS, diffDrafts, latestDraft, type Case } from "../domain/case.js";
+import { type Case, CONFIDENCES, diffDrafts, JUDGMENT_FIELDS, latestDraft } from "../domain/case.js";
 import type { ToolSpec } from "../llm/types.js";
 
 /**
@@ -64,7 +64,8 @@ const recordMeasurements = defineTool({
 
 const setToVerify = defineTool({
   name: "set_to_verify",
-  description: "材料が足りず、人が手や目で確かめる必要がある項目の一覧を、現在の状態で置き換える。確かめ終えた項目は外す。",
+  description:
+    "材料が足りず、人が手や目で確かめる必要がある項目の一覧を、現在の状態で置き換える。確かめ終えた項目は外す。",
   input: z.strictObject({ items: z.array(z.string()) }),
   run(ctx, input) {
     ctx.case.toVerify = input.items;
@@ -74,7 +75,8 @@ const setToVerify = defineTool({
 
 const addMarketNote = defineTool({
   name: "add_market_note",
-  description: "人が見つけて伝えた似た取引のメモを案件に残す。自分で価格を作らない。価格が分からなければ price_jpy は null。",
+  description:
+    "人が見つけて伝えた似た取引のメモを案件に残す。自分で価格を作らない。価格が分からなければ price_jpy は null。",
   input: z.strictObject({
     source: z.string(),
     price_jpy: z.number().nullable(),
@@ -95,7 +97,14 @@ const writeDraft = defineTool({
   run(ctx, input) {
     const prev = latestDraft(ctx.case);
     const version = (prev?.version ?? 0) + 1;
-    ctx.case.drafts.push({ version, author: "agent", mall: "base", title: input.title, body: input.body, createdAt: ctx.now });
+    ctx.case.drafts.push({
+      version,
+      author: "agent",
+      mall: "base",
+      title: input.title,
+      body: input.body,
+      createdAt: ctx.now,
+    });
     return `下書き v${version} を保存しました。人の確認と確定を待ちます。`;
   },
 });
@@ -128,7 +137,14 @@ export function applyHumanEdit(c: Case, title: string, body: string, now: string
   const prev = latestDraft(c);
   if (!prev) throw new Error("直す下書きがありません");
   if (prev.title === title && prev.body === body) return;
-  const next = { version: prev.version + 1, author: "human" as const, mall: "base" as const, title, body, createdAt: now };
+  const next = {
+    version: prev.version + 1,
+    author: "human" as const,
+    mall: "base" as const,
+    title,
+    body,
+    createdAt: now,
+  };
   c.drafts.push(next);
   c.humanEdits.push(diffDrafts(prev, next, now));
   c.updatedAt = now;

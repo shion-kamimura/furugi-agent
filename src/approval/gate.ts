@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import {
-  approvedDraft,
-  latestDraft,
   type Approval,
   type ApprovalAction,
+  approvedDraft,
   type Case,
   type Draft,
   type Execution,
+  latestDraft,
 } from "../domain/case.js";
 
 /**

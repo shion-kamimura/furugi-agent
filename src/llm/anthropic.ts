@@ -4,7 +4,13 @@ import type { CompletionRequest, CompletionResult, LlmProvider, Part, StopKind, 
 type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
 /** サーバー側フォールバック（拒否時に別モデルで続ける）に対応するモデル */
-const FALLBACK_MODELS = ["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-1", "claude-fable-5-2"];
+const FALLBACK_MODELS = [
+  "claude-opus-5-5",
+  "claude-opus-5",
+  "claude-sonnet-5-5",
+  "claude-fable-5-1",
+  "claude-fable-5-2",
+];
 
 export class AnthropicProvider implements LlmProvider {
   readonly name: string;
@@ -40,7 +46,8 @@ export class AnthropicProvider implements LlmProvider {
     const parts: Part[] = [];
     for (const block of response.content) {
       if (block.type === "text") parts.push({ type: "text", text: block.text });
-      else if (block.type === "tool_use") parts.push({ type: "tool_call", id: block.id, name: block.name, input: block.input });
+      else if (block.type === "tool_use")
+        parts.push({ type: "tool_call", id: block.id, name: block.name, input: block.input });
     }
     return {
       turn: { role: "assistant", parts, providerRaw: response.content },

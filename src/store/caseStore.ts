@@ -1,7 +1,7 @@
-import { mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { caseSchema, type Case, type ImageMediaType, type Photo } from "../domain/case.js";
+import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { type Case, caseSchema, type ImageMediaType, type Photo } from "../domain/case.js";
 
 /**
  * 案件の保存先。特定のDBに寄せないため、まずはファイルで持つ。
@@ -66,9 +66,7 @@ export class JsonFileCaseStore implements CaseStore {
     const cases = await Promise.all(
       names.filter((n) => n.endsWith(".json")).map((n) => this.get(n.slice(0, -".json".length))),
     );
-    return cases
-      .filter((c): c is Case => c !== undefined)
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return cases.filter((c): c is Case => c !== undefined).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
   async savePhoto(caseId: string, bytes: Buffer, mediaType: ImageMediaType, now: string): Promise<Photo> {

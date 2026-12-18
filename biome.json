@@ -6,13 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": [
-      "src/**",
-      "test/**",
-      "public/**",
-      "*.json",
-      "!package-lock.json"
-    ]
+    "includes": ["src/**", "test/**", "public/**", "*.json", "!package-lock.json"]
   },
   "formatter": {
     "enabled": true,
@@ -41,9 +35,7 @@
   },
   "overrides": [
     {
-      "includes": [
-        "test/**"
-      ],
+      "includes": ["test/**"],
       "linter": {
         "rules": {
           "suspicious": {

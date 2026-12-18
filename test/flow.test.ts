@@ -1,14 +1,14 @@
-import { describe, expect, it, beforeEach } from "vitest";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
-import { JsonFileCaseStore } from "../src/store/caseStore.js";
-import { FileExportAdapter } from "../src/tools/mall.js";
+import { newCase } from "../src/domain/case.js";
 import { MockProvider } from "../src/llm/mock.js";
 import type { CompletionRequest, LlmProvider } from "../src/llm/types.js";
+import { JsonFileCaseStore } from "../src/store/caseStore.js";
 import { runTool } from "../src/tools/caseTools.js";
-import { newCase } from "../src/domain/case.js";
+import { FileExportAdapter } from "../src/tools/mall.js";
 
 // 1x1 PNG
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
@@ -17,7 +17,12 @@ let dataDir: string;
 let store: JsonFileCaseStore;
 
 function makeApp(llm: LlmProvider = new MockProvider()) {
-  return createApp({ store, llm, mall: new FileExportAdapter(store), indexHtmlPath: path.resolve("public/index.html") });
+  return createApp({
+    store,
+    llm,
+    mall: new FileExportAdapter(store),
+    indexHtmlPath: path.resolve("public/index.html"),
+  });
 }
 
 async function call(app: ReturnType<typeof makeApp>, method: string, url: string, body?: unknown) {
@@ -108,10 +113,13 @@ describe("段階1: 写真から承認済み下書きまでが案件に残る", (
   it("人の修正は次の案件の system に入り、次の発話でエージェントに伝わる", async () => {
     const seen: CompletionRequest[] = [];
     const mock = new MockProvider();
-    const spy: LlmProvider = { name: "spy", complete: (req) => {
+    const spy: LlmProvider = {
+      name: "spy",
+      complete: (req) => {
         seen.push(structuredClone(req));
         return mock.complete(req);
-      }, };
+      },
+    };
     const app = makeApp(spy);
 
     const id = (await call(app, "POST", "/api/sessions")).json.case.id;
@@ -132,7 +140,8 @@ describe("段階1: 写真から承認済み下書きまでが案件に残る", (
     const id = (await call(app, "POST", "/api/sessions")).json.case.id;
     expect((await call(app, "POST", `/api/sessions/${id}/messages`, { text: "" })).status).toBe(400);
     expect(
-      (await call(app, "POST", `/api/sessions/${id}/messages`, { photos: [{ mediaType: "image/tiff", base64: PNG }] })).status,
+      (await call(app, "POST", `/api/sessions/${id}/messages`, { photos: [{ mediaType: "image/tiff", base64: PNG }] }))
+        .status,
     ).toBe(400);
     expect((await call(app, "POST", `/api/sessions/nope/messages`, { text: "x" })).status).toBe(404);
     expect((await call(app, "POST", `/api/sessions/${id}/approvals`, { action: "approve_draft" })).status).toBe(409);
