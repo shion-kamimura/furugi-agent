@@ -1,0 +1,32 @@
+name: CodeQL
+
+# GitHub のコード解析で、注入や危険な API の使い方などを検出する（public リポジトリでは無料）。
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # 新しい検出ルールに対して週1回見直す（月曜 03:17 UTC）
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+  security-events: write
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: CodeQL（JavaScript / TypeScript）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4

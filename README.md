@@ -29,7 +29,8 @@ node --env-file=.env --import tsx src/server.ts
 流れ: チャットで判断（候補・確信度・根拠）と「人が確かめること」が案件に記録され、BASE 向けの下書きができる → 画面で直す（差分が残り、次の提案に使われる）→「この版で確定」→「書き出しを承認」→「書き出す」（段階1は BASE 項目の JSON を `data/exports/` に書くだけ）→「保存して閉じる」で会話ごと `data/cases/` に保存。
 
 ```bash
-npm run check   # 型検査とテスト。CI も同じコマンドを実行する
+npm run check   # 型検査、Lint と整形、未使用コード、テスト
+npm run smoke   # サーバーを mock で起動し、HTTP で書き出しまで通す
 ```
 
 ### 構成
