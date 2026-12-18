@@ -5,7 +5,10 @@ import { toolSpecs } from "../src/tools/caseTools.js";
 
 function fakeClient(response: unknown) {
   const calls: any[] = [];
-  const client = { beta: { messages: { create: async (body: any) => (calls.push(body), response) } } };
+  const client = { beta: { messages: { create: async (body: any) => {
+          calls.push(body);
+          return response;
+        }, } } };
   return { client: client as unknown as Anthropic, calls };
 }
 

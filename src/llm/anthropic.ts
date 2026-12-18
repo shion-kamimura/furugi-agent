@@ -84,6 +84,10 @@ function toMessage(turn: Turn): Anthropic.Beta.BetaMessageParam {
         return { type: "tool_use", id: p.id, name: p.name, input: p.input as Record<string, unknown> };
       case "tool_result":
         return { type: "tool_result", tool_use_id: p.callId, content: p.content, is_error: p.isError };
+      default: {
+        const unknownPart: never = p;
+        throw new Error(`未対応の Part: ${JSON.stringify(unknownPart)}`);
+      }
     }
   });
   return { role: turn.role, content };

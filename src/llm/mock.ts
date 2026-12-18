@@ -10,7 +10,7 @@ export class MockProvider implements LlmProvider {
 
   async complete(req: CompletionRequest): Promise<CompletionResult> {
     const last = req.turns.at(-1);
-    if (!last || last.role !== "user") throw new Error("mock: 最後の発話がユーザーではありません");
+    if (last?.role !== "user") throw new Error("mock: 最後の発話がユーザーではありません");
 
     const gotToolResults = last.parts.some((p) => p.type === "tool_result");
     if (gotToolResults) {

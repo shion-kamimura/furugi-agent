@@ -108,20 +108,23 @@ describe("段階1: 写真から承認済み下書きまでが案件に残る", (
   it("人の修正は次の案件の system に入り、次の発話でエージェントに伝わる", async () => {
     const seen: CompletionRequest[] = [];
     const mock = new MockProvider();
-    const spy: LlmProvider = { name: "spy", complete: (req) => (seen.push(structuredClone(req)), mock.complete(req)) };
+    const spy: LlmProvider = { name: "spy", complete: (req) => {
+        seen.push(structuredClone(req));
+        return mock.complete(req);
+      }, };
     const app = makeApp(spy);
 
     const id = (await call(app, "POST", "/api/sessions")).json.case.id;
     await call(app, "POST", `/api/sessions/${id}/messages`, { text: "スウェット" });
     await call(app, "PUT", `/api/sessions/${id}/draft`, { title: "USA製 スウェット", body: "スウェット" });
     await call(app, "POST", `/api/sessions/${id}/messages`, { text: "採寸は着丈68" });
-    const lastUser = seen.at(-2)!.turns.at(-1)!;
+    const lastUser = seen.at(-2)?.turns.at(-1);
     expect(JSON.stringify(lastUser)).toContain("人が下書きを v2 に直しました");
     await call(app, "POST", `/api/sessions/${id}/close`);
 
     const id2 = (await call(app, "POST", "/api/sessions")).json.case.id;
     await call(app, "POST", `/api/sessions/${id2}/messages`, { text: "パーカー" });
-    expect(seen.at(-1)!.system).toContain("タイトル「【古着】スウェット」→「USA製 スウェット」");
+    expect(seen.at(-1)?.system).toContain("タイトル「【古着】スウェット」→「USA製 スウェット」");
   });
 
   it("壊れた入力は境界で弾く", async () => {
