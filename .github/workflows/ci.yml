@@ -23,8 +23,7 @@ env:
   LYCHEE_VERSION: 0.24.2
 
 jobs:
-  typecheck:
-    name: 型検査
+  tsc:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -36,8 +35,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
 
-  lint:
-    name: Lint と整形（Biome）
+  biome:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -50,7 +48,6 @@ jobs:
       - run: npm run lint
 
   knip:
-    name: 未使用のファイル・export・依存（knip）
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -62,8 +59,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run knip
 
-  test:
-    name: テスト
+  vitest:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -77,7 +73,6 @@ jobs:
       - run: npm test
 
   smoke:
-    name: 起動と HTTP の通し確認（mock）
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -89,8 +84,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run smoke
 
-  audit:
-    name: 依存の脆弱性（npm audit）
+  npm-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -100,8 +94,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       - run: npm audit --audit-level=high
 
-  secrets:
-    name: 秘密情報の混入（gitleaks）
+  gitleaks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -115,8 +108,7 @@ jobs:
             | tar xz -C "$RUNNER_TEMP" gitleaks
       - run: '"$RUNNER_TEMP/gitleaks" git --redact --no-banner .'
 
-  links:
-    name: 文書のリンク切れ（lychee、リポジトリ内のみ）
+  lychee:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -129,7 +121,6 @@ jobs:
       - run: '"$(find "$RUNNER_TEMP" -type f -name lychee | head -1)" --offline --no-progress --include-fragments "**/*.md"'
 
   actionlint:
-    name: ワークフローの検査（actionlint）
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -33,9 +33,9 @@ CI（`.github/workflows/`）は検査ごとに独立したジョブで走る。�
 | 承認・公開のツールを LLM に渡さない。承認レコードは HTTP の承認エンドポイントでだけ作る | `src/tools/caseTools.ts`、`src/app.ts` | `承認や公開のツールは LLM に渡さない` |
 | 確定後に下書きが変わったら、その確定は使えない | `approvedDraft` | `確定後に下書きが変わると…` |
 | 外から来る入力（HTTP、LLM のツール入力、保存ファイル）は zod で検証してから案件に触る | `src/app.ts`、`runTool`、`caseSchema` | HTTP とツール入力は `壊れた入力は境界で弾く`、`スキーマに合わない入力は…`。保存ファイルの検証はテストが未整備 |
-| テストは API キー無しで通る | mock と偽クライアント | CI の `test` |
+| テストは API キー無しで通る | mock と偽クライアント | CI の `vitest` |
 | 承認なしでは書き出せないことを、起動したサーバーでも確かめる | `scripts/smoke.ts` | CI の `smoke` |
-| 秘密情報をコミットしない | gitleaks | CI の `secrets` |
+| 秘密情報をコミットしない | gitleaks | CI の `gitleaks` |
 
 次は判断を伴うため、仕組みでは守り切れない。変更や追加のたびに確かめる。
 

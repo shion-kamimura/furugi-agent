@@ -1,4 +1,4 @@
-name: PR タイトル
+name: PR title
 
 # Squash Merge で PR タイトルがコミット件名になるので、Conventional Commits の形を確かめる。
 # 種別は docs/development-workflow.md と揃える。
@@ -11,8 +11,7 @@ permissions:
   pull-requests: read
 
 jobs:
-  conventional:
-    name: Conventional Commits の形式
+  semantic-pull-request:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
