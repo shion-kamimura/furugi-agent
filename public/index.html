@@ -44,8 +44,8 @@
 <body>
 <header>
   <h1>Furugi Agent</h1>
-  <button id="newChat">新しい案件</button>
-  <button id="closeChat" class="ghost" disabled>保存して閉じる</button>
+  <button type="button" id="newChat">新しい案件</button>
+  <button type="button" id="closeChat" class="ghost" disabled>保存して閉じる</button>
   <span class="meta" id="meta"></span>
 </header>
 <main>
@@ -161,16 +161,18 @@ async function loadHistory() {
   const { cases } = await api("GET", "/api/cases");
   const el = $("history");
   el.innerHTML = cases.length ? `<div class="block"><h3>保存済みの案件</h3>${cases.map((x) => `<div><a href="#" data-id="${x.id}">${esc(x.title ?? "(下書きなし)")}</a> <span class="muted">${STATUS_LABELS[x.status]}</span></div>`).join("")}</div>` : "";
-  el.querySelectorAll("a").forEach((a) => a.onclick = async (ev) => {
-    ev.preventDefault();
-    const r = await api("GET", `/api/cases/${a.dataset.id}`);
-    renderCase(r.case, r.open);
-    $("log").innerHTML = "";
-    for (const m of r.case.conversation) addMsg(m.role, m.text, m.photoIds.map((id) => `/api/cases/${r.case.id}/photos/${id}`));
-    addMsg("system", r.open ? "開いているチャットです" : "保存済みの案件です（閲覧のみ。再開は段階1の範囲外）");
-    setOpen(r.open);
-    await loadHistory();
-  });
+  for (const a of el.querySelectorAll("a")) {
+    a.onclick = async (ev) => {
+      ev.preventDefault();
+      const r = await api("GET", `/api/cases/${a.dataset.id}`);
+      renderCase(r.case, r.open);
+      $("log").innerHTML = "";
+      for (const m of r.case.conversation) addMsg(m.role, m.text, m.photoIds.map((id) => `/api/cases/${r.case.id}/photos/${id}`));
+      addMsg("system", r.open ? "開いているチャットです" : "保存済みの案件です（閲覧のみ。再開は段階1の範囲外）");
+      setOpen(r.open);
+      await loadHistory();
+    };
+  }
 }
 
 $("newChat").onclick = async () => {

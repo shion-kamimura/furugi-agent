@@ -6,7 +6,7 @@
 
 最初の書き込み先は BASE。店はこれから立て、それまでは公開写真と調べた相場で模擬案件を通す。想定する顧客は、BASE やメルカリShops などを少人数で運営する小規模な古着店。
 
-決定記録は [docs/product-concept.md](docs/product-concept.md)。
+決定記録は [docs/product-concept.md](docs/product-concept.md)。開発の進め方は [docs/development-workflow.md](docs/development-workflow.md)、AI エージェント向けの指示は [AGENTS.md](AGENTS.md)。
 
 ## 段階1（MVP）の動かし方
 
@@ -29,7 +29,8 @@ node --env-file=.env --import tsx src/server.ts
 流れ: チャットで判断（候補・確信度・根拠）と「人が確かめること」が案件に記録され、BASE 向けの下書きができる → 画面で直す（差分が残り、次の提案に使われる）→「この版で確定」→「書き出しを承認」→「書き出す」（段階1は BASE 項目の JSON を `data/exports/` に書くだけ）→「保存して閉じる」で会話ごと `data/cases/` に保存。
 
 ```bash
-npm test && npm run typecheck
+npm run check   # 型検査、Lint と整形、未使用コード、テスト
+npm run smoke   # サーバーを mock で起動し、HTTP で書き出しまで通す
 ```
 
 ### 構成

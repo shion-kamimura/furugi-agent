@@ -10,16 +10,25 @@ export class MockProvider implements LlmProvider {
 
   async complete(req: CompletionRequest): Promise<CompletionResult> {
     const last = req.turns.at(-1);
-    if (!last || last.role !== "user") throw new Error("mock: 最後の発話がユーザーではありません");
+    if (last?.role !== "user") throw new Error("mock: 最後の発話がユーザーではありません");
 
     const gotToolResults = last.parts.some((p) => p.type === "tool_result");
     if (gotToolResults) {
-      return { stop: "end", turn: { role: "assistant", parts: [{ type: "text", text: "（mock）案件を更新し、下書きを作りました。人が確かめることを確認してください。" }] } };
+      return {
+        stop: "end",
+        turn: {
+          role: "assistant",
+          parts: [
+            { type: "text", text: "（mock）案件を更新し、下書きを作りました。人が確かめることを確認してください。" },
+          ],
+        },
+      };
     }
 
     // 写真ラベルを除いた、最後のテキスト（ユーザーの本文）だけを使う
     const lastText = last.parts.findLast((p) => p.type === "text");
-    const userText = (lastText?.type === "text" && !/^写真 \d+:$/.test(lastText.text) ? lastText.text : "") || "写真のみ";
+    const userText =
+      (lastText?.type === "text" && !/^写真 \d+:$/.test(lastText.text) ? lastText.text : "") || "写真のみ";
     const images = last.parts.filter((p) => p.type === "image").length;
     const id = () => `mock_${++this.seq}`;
     const turn: Turn = {
@@ -31,11 +40,21 @@ export class MockProvider implements LlmProvider {
           name: "record_judgments",
           input: {
             judgments: [
-              { field: "category", value: "トップス（仮）", confidence: "low", basis: `mock: 入力「${userText.slice(0, 40)}」、写真${images}枚` },
+              {
+                field: "category",
+                value: "トップス（仮）",
+                confidence: "low",
+                basis: `mock: 入力「${userText.slice(0, 40)}」、写真${images}枚`,
+              },
             ],
           },
         },
-        { type: "tool_call", id: id(), name: "set_to_verify", input: { items: ["ブランドタグの表記", "着丈・身幅の採寸"] } },
+        {
+          type: "tool_call",
+          id: id(),
+          name: "set_to_verify",
+          input: { items: ["ブランドタグの表記", "着丈・身幅の採寸"] },
+        },
         {
           type: "tool_call",
           id: id(),
